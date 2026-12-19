@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fractions">
+<meta name="theme-color" content="#16042e">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Fraction Calculator</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background:
+      linear-gradient(180deg, #16042e 0%, #2a0a52 45%, #4a1178 70%, #1a0533 100%);
+    display: flex; justify-content: center; align-items: stretch;
+  }
+  /* retro grid floor */
+  body::before {
+    content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 45%;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,60,220,.22) 0 1px, transparent 1px 34px),
+      repeating-linear-gradient(90deg, rgba(255,60,220,.22) 0 1px, transparent 1px 34px);
+    transform: perspective(300px) rotateX(55deg);
+    transform-origin: bottom;
+    pointer-events: none;
+  }
+  #app {
+    position: relative;
+    width: 100%; max-width: 440px;
+    display: flex; flex-direction: column;
+    padding: 12px;
+    padding-top: calc(12px + env(safe-area-inset-top));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+  #header { display: flex; align-items: center; justify-content: space-between; }
+  #settings-btn {
+    font-size: 1.2rem; padding: 4px 12px; border-radius: 10px;
+  }
+  #settings-panel {
+    position: absolute; top: 55px; right: 12px; z-index: 10;
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 14px;
+    background: linear-gradient(180deg, #1c1040, #120a2c);
+    border: 1px solid rgba(0,229,255,.6); border-radius: 14px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.6);
+    min-width: 170px;
+  }
+  #settings-panel[hidden] { display: none; }
+  .settings-title {
+    margin: 0; font-size: .75rem; letter-spacing: .25em; text-transform: uppercase;
+    color: #ff7ae8; text-shadow: 0 0 5px rgba(255,60,220,.6); text-align: center;
+  }
+  .theme-choice, #settings-close { font-size: 1rem !important; padding: 8px 0 !important; border-radius: 12px !important; }
+  h1 {
+    font-size: 1.15rem; font-weight: 700; margin: 0 0 2px 4px;
+    letter-spacing: .18em; text-transform: uppercase;
+    background: linear-gradient(90deg, #ff3cdc, #00e5ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 6px rgba(255,60,220,.6));
+  }
+
+  /* Display */
+  #display {
+    position: relative;
+    background: linear-gradient(180deg, #0a0a1f, #141038);
+    border: 2px solid #00e5ff;
+    border-radius: 12px;
+    box-shadow: 0 0 14px rgba(0,229,255,.45), inset 0 0 25px rgba(90,40,160,.5);
+    min-height: 110px;
+    padding: 10px 14px;
+    display: flex; flex-direction: column; justify-content: center;
+    color: #9ff5ff;
+    overflow: hidden;
+  }
+  #small-line {
+    font-size: .95rem; min-height: 1.2em;
+    color: #ff7ae8; text-shadow: 0 0 6px rgba(255,60,220,.7);
+    text-align: right;
+  }
+  #flair {
+    position: absolute; top: 6px; left: 0; right: 0;
+    text-align: center;
+    font-family: "Snell Roundhand", "Brush Script MT", cursive;
+    font-style: italic; font-size: 1.35rem;
+    color: #ff7ae8; text-shadow: 0 0 10px rgba(255,60,220,.9);
+    opacity: 0; pointer-events: none;
+  }
+  #flair.show { animation: flair-pop 1.4s ease forwards; }
+  @keyframes flair-pop {
+    0%   { opacity: 0; transform: translateY(8px) scale(.8); }
+    15%  { opacity: 1; transform: translateY(0) scale(1.05); }
+    70%  { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-6px) scale(.95); }
+  }
+  body.theme-wood #flair { color: #a33b14; text-shadow: 1px 1px 2px rgba(0,0,0,.3); }
+  #main-line {
+    font-size: 1.9rem; font-weight: 600;
+    text-shadow: 0 0 8px rgba(0,229,255,.8);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+    gap: .25em; line-height: 1.15;
+  }
+  .frac { display: inline-flex; flex-direction: column; text-align: center; font-size: .55em; line-height: 1.1; vertical-align: middle; }
+  .frac .n { border-bottom: 2px solid currentColor; padding: 0 .15em; }
+  .frac .d { padding: 0 .15em; }
+  .cursor-field { outline: 2px dashed rgba(255,255,255,.8); border-radius: 4px; min-width: .6em; min-height: 1em; }
+
+  /* Keypad layout */
+  #pads { display: flex; gap: 12px; flex: 1; }
+  #left-pad {
+    flex: 1.1;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+    align-content: center;
+  }
+  #right-pads { flex: 1.4; display: flex; flex-direction: column; gap: 8px; }
+  .mini-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; flex: 1; }
+  #grid-divider { border: 0; border-top: 2px solid #ff3cdc; box-shadow: 0 0 8px rgba(255,60,220,.7); margin: 2px 8px; }
+  #ops { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+
+  button {
+    font-family: inherit;
+    border: 1px solid rgba(0,229,255,.6); border-radius: 50px;
+    background: linear-gradient(180deg, #2b1a5e, #170d3a);
+    box-shadow: 0 0 8px rgba(0,229,255,.25), inset 0 1px 0 rgba(255,255,255,.15);
+    color: #7df3ff;
+    text-shadow: 0 0 6px rgba(0,229,255,.8);
+    font-size: 1.5rem; font-weight: 500;
+    padding: 10px 0;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:active {
+    background: linear-gradient(180deg, #170d3a, #2b1a5e);
+    box-shadow: 0 0 16px rgba(0,229,255,.7), inset 0 2px 6px rgba(0,0,0,.5);
+    transform: translateY(1px);
+  }
+  #left-pad button { font-size: 1.7rem; padding: 12px 0; }
+  .mini-grid button { font-size: 1.15rem; padding: 8px 0; border-radius: 30px; }
+  .accent {
+    color: #ff7ae8 !important;
+    border-color: rgba(255,60,220,.7) !important;
+    text-shadow: 0 0 6px rgba(255,60,220,.9) !important;
+    box-shadow: 0 0 8px rgba(255,60,220,.35), inset 0 1px 0 rgba(255,255,255,.15) !important;
+  }
+  .mini-grid .bs { grid-column: span 2; }
+  #ops button { font-size: 1.6rem; }
+  .pad-label {
+    font-size: .7rem; color: #ff7ae8; text-shadow: 0 0 5px rgba(255,60,220,.6);
+    letter-spacing: .25em; text-transform: uppercase;
+    text-align: center; margin: 0;
+  }
+
+  /* ---------- Woodshop theme ---------- */
+  body.theme-wood {
+    background:
+      repeating-linear-gradient(90deg, rgba(60,30,10,.12) 0 3px, transparent 3px 9px, rgba(90,50,20,.10) 9px 14px, transparent 14px 26px),
+      linear-gradient(180deg, #8a5a2b, #6e4218 55%, #5a3412);
+  }
+  body.theme-wood::before { display: none; }
+  body.theme-wood h1 {
+    background: none; color: #f3e3c3;
+    filter: none; text-shadow: 1px 1px 2px rgba(0,0,0,.6);
+  }
+  body.theme-wood #display {
+    background: linear-gradient(180deg, #f7ecd4, #e8d9b8);
+    border: 3px solid #3e2410;
+    box-shadow: inset 0 2px 10px rgba(62,36,16,.45), 0 2px 6px rgba(0,0,0,.4);
+    color: #3a2a14;
+  }
+  body.theme-wood #main-line { text-shadow: none; }
+  body.theme-wood #small-line { color: #8a5a2b; text-shadow: none; }
+  body.theme-wood button {
+    border: 1px solid #3e2410;
+    background: linear-gradient(180deg, #f3e3c3, #d9bf93);
+    box-shadow: 0 3px 5px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6);
+    color: #4a2f12;
+    text-shadow: none;
+  }
+  body.theme-wood button:active {
+    background: linear-gradient(180deg, #d9bf93, #f3e3c3);
+    box-shadow: 0 1px 2px rgba(0,0,0,.4), inset 0 2px 5px rgba(62,36,16,.35);
+  }
+  body.theme-wood .accent {
+    color: #a33b14 !important;
+    border-color: #6b2a0d !important;
+    text-shadow: none !important;
+    box-shadow: 0 3px 5px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6) !important;
+  }
+  body.theme-wood #grid-divider { border-top: 2px solid #3e2410; box-shadow: none; }
+  body.theme-wood .pad-label { color: #f3e3c3; text-shadow: 1px 1px 2px rgba(0,0,0,.5); }
+  body.theme-wood #settings-panel {
+    background: linear-gradient(180deg, #7a4c20, #5f3812);
+    border: 2px solid #3e2410;
+  }
+  body.theme-wood .settings-title { color: #f3e3c3; text-shadow: 1px 1px 2px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <h1>Fraction Calculator</h1>
+    <button id="settings-btn" data-act="settings" title="Settings">⚙</button>
+  </div>
+
+  <div id="settings-panel" hidden>
+    <p class="settings-title">Theme</p>
+    <button class="theme-choice" data-theme="synth">Synthwave</button>
+    <button class="theme-choice" data-theme="wood">Woodshop</button>
+    <button id="settings-close" data-act="settings">Close</button>
+  </div>
+
+  <div id="display">
+    <div id="flair"></div>
+    <div id="small-line"></div>
+    <div id="main-line"></div>
+  </div>
+
+  <div id="pads">
+    <div id="left-pad">
+      <button class="accent" data-act="clear">C</button>
+      <button data-act="sign">+/−</button>
+      <button data-whole="1">1</button><button data-whole="2">2</button>
+      <button data-whole="3">3</button><button data-whole="4">4</button>
+      <button data-whole="5">5</button><button data-whole="6">6</button>
+      <button data-whole="7">7</button><button data-whole="8">8</button>
+      <button data-whole="9">9</button><button data-whole="0">0</button>
+    </div>
+    <div id="right-pads">
+      <p class="pad-label">numerator</p>
+      <div class="mini-grid" id="num-grid">
+        <button data-num="1">1</button><button data-num="2">2</button><button data-num="3">3</button>
+        <button data-num="4">4</button><button data-num="5">5</button><button data-num="6">6</button>
+        <button data-num="7">7</button><button data-num="8">8</button><button data-num="9">9</button>
+        <button data-num="0">0</button><button class="bs accent" data-act="bs-num">⌫</button>
+      </div>
+      <hr id="grid-divider">
+      <p class="pad-label">denominator</p>
+      <div class="mini-grid" id="den-grid">
+        <button data-den="1">1</button><button data-den="2">2</button><button data-den="3">3</button>
+        <button data-den="4">4</button><button data-den="5">5</button><button data-den="6">6</button>
+        <button data-den="7">7</button><button data-den="8">8</button><button data-den="9">9</button>
+        <button data-den="0">0</button><button class="bs accent" data-act="bs-den">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ops">
+    <button data-op="add">+</button>
+    <button data-op="sub">−</button>
+    <button data-op="mul">×</button>
+    <button data-op="div">÷</button>
+    <button class="accent" data-op="eq">=</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ---------- rational helpers ----------
+function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; }
+function reduce(n, d) { const g = gcd(n, d); return [n / g, d / g]; }
+
+// operand being typed: strings so backspace works naturally
+function blankOperand() { return { whole: '', num: '', den: '', neg: false }; }
+
+// convert typed operand -> {n, d} improper fraction, or null if invalid
+function operandValue(o) {
+  const w = o.whole === '' ? 0 : parseInt(o.whole, 10);
+  const hasFrac = o.num !== '' || o.den !== '';
+  if (!hasFrac) {
+    if (o.whole === '') return null;              // nothing entered
+    return { n: (o.neg ? -1 : 1) * w, d: 1 };
+  }
+  if (o.num === '' || o.den === '') return null;  // half-entered fraction
+  const num = parseInt(o.num, 10), den = parseInt(o.den, 10);
+  if (den === 0) return null;
+  let n = w * den + num;
+  return { n: (o.neg ? -1 : 1) * n, d: den };
+}
+
+function calc(a, op, b) {
+  let n, d;
+  if (op === 'add') { n = a.n * b.d + b.n * a.d; d = a.d * b.d; }
+  else if (op === 'sub') { n = a.n * b.d - b.n * a.d; d = a.d * b.d; }
+  else if (op === 'mul') { n = a.n * b.n; d = a.d * b.d; }
+  else { if (b.n === 0) return null; n = a.n * b.d; d = a.d * b.n; if (d < 0) { n = -n; d = -d; } }
+  [n, d] = reduce(n, d);
+  return { n, d };
+}
+
+// ---------- display formatting ----------
+function fracHTML(n, d) {
+  return `<span class="frac"><span class="n">${n}</span><span class="d">${d}</span></span>`;
+}
+
+// mixed-number HTML from improper fraction, optional trailing marker (e.g. "+")
+function mixedHTML(n, d, marker = '') {
+  const sign = n < 0 ? '−' : '';
+  n = Math.abs(n);
+  const whole = Math.floor(n / d);
+  const rem = n - whole * d;
+  let out = sign;
+  if (rem === 0) return out + whole + marker;
+  const [rn, rd] = reduce(rem, d);
+  if (whole !== 0) out += whole + ' ';
+  return out + fracHTML(rn, rd) + marker;
+}
+
+// main result: nearest 1/32, odd 32nds shown as the 16th below plus "+"
+function resultMainHTML(v) {
+  const sign = v.n < 0 ? -1 : 1;
+  const n = Math.abs(v.n), d = v.d;
+  let r32 = Math.round((n * 32) / d);
+  let marker = '';
+  if (r32 % 2 === 1) { r32 -= 1; marker = '+'; }
+  if (r32 === 0 && marker === '') return '0';
+  return mixedHTML(sign * r32, 32, marker);
+}
+
+// small line: nearest 1/64
+function result64HTML(v) {
+  const sign = v.n < 0 ? -1 : 1;
+  const n = Math.abs(v.n), d = v.d;
+  const r64 = Math.round((n * 64) / d);
+  const exact = (n * 64) % d === 0;
+  return (exact ? '' : '≈ ') + mixedHTML(sign * r64, 64);
+}
+
+function operandHTML(o, isActive) {
+  const parts = [];
+  if (o.neg) parts.push('−');
+  if (o.whole !== '') parts.push(o.whole);
+  if (o.num !== '' || o.den !== '') {
+    parts.push(fracHTML(o.num || '?', o.den || '?'));
+  }
+  if (parts.length === 0 || (parts.length === 1 && o.neg)) parts.push(isActive ? '_' : '0');
+  return parts.join(' ');
+}
+
+const OP_SYM = { add: '+', sub: '−', mul: '×', div: '÷' };
+
+// ---------- state ----------
+let A = blankOperand();   // first operand (typed)
+let B = blankOperand();   // second operand (typed)
+let op = null;            // 'add' | 'sub' | 'mul' | 'div'
+let result = null;        // {n,d} after equals
+let resultShown = false;
+
+const mainLine = document.getElementById('main-line');
+const smallLine = document.getElementById('small-line');
+
+function render(errMsg) {
+  if (errMsg) { mainLine.textContent = errMsg; smallLine.textContent = ''; return; }
+  let html = operandHTML(A, op === null);
+  if (op) html += ' ' + OP_SYM[op] + ' ' + operandHTML(B, true);
+  if (resultShown && result) {
+    html += ' = ' + resultMainHTML(result);
+    smallLine.innerHTML = '[ ' + result64HTML(result) + ' ]';
+  } else {
+    smallLine.textContent = '';
+  }
+  mainLine.innerHTML = html;
+}
+
+function current() { return op === null ? A : B; }
+
+function startFreshIfDone() {
+  if (resultShown) { A = blankOperand(); B = blankOperand(); op = null; result = null; resultShown = false; }
+}
+
+function pushDigit(field, digit) {
+  startFreshIfDone();
+  const o = current();
+  if (o[field].length >= 6) return;
+  if (o[field] === '0') o[field] = digit;      // no leading zeros
+  else o[field] += digit;
+  render();
+}
+
+function backspace(field) {
+  if (resultShown) return;
+  const o = current();
+  o[field] = o[field].slice(0, -1);
+  render();
+}
+
+function setOp(newOp) {
+  if (newOp === 'eq') { doEquals(); return; }
+  if (resultShown && result) {
+    // continue calculating with previous result
+    A = blankOperand();
+    A.neg = result.n < 0;
+    const n = Math.abs(result.n);
+    A.whole = String(Math.floor(n / result.d));
+    const rem = n % result.d;
+    if (rem) { const [rn, rd] = reduce(rem, result.d); A.num = String(rn); A.den = String(rd); }
+    if (A.whole === '0' && rem) A.whole = '';
+    B = blankOperand(); result = null; resultShown = false;
+  }
+  if (operandValue(A) === null) return;        // nothing to operate on yet
+  if (op !== null && operandValue(B) !== null) {
+    // A op B already complete: evaluate it, then chain
+    const r = calc(operandValue(A), op, operandValue(B));
+    if (r === null) { render('Error'); return; }
+    result = r; resultShown = true; setOp(newOp); return;
+  }
+  op = newOp; B = blankOperand();
+  render();
+}
+
+function doEquals() {
+  if (op === null || resultShown) return;
+  const a = operandValue(A), b = operandValue(B);
+  if (a === null || b === null) return;
+  const r = calc(a, op, b);
+  if (r === null) { render('Error'); return; }
+  result = r; resultShown = true;
+  render();
+  if (r.n % r.d === 0) showFlair();
+}
+
+const flair = document.getElementById('flair');
+function showFlair() {
+  flair.textContent = 'Light weight baby!';
+  flair.classList.remove('show');
+  void flair.offsetWidth;          // restart animation
+  flair.classList.add('show');
+}
+
+function clearAll() {
+  A = blankOperand(); B = blankOperand(); op = null; result = null; resultShown = false;
+  render();
+}
+
+function toggleSign() {
+  startFreshIfDone();
+  current().neg = !current().neg;
+  render();
+}
+
+// ---------- wire up ----------
+document.getElementById('app').addEventListener('click', e => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.dataset.whole !== undefined) pushDigit('whole', btn.dataset.whole);
+  else if (btn.dataset.num !== undefined) pushDigit('num', btn.dataset.num);
+  else if (btn.dataset.den !== undefined) pushDigit('den', btn.dataset.den);
+  else if (btn.dataset.op !== undefined) setOp(btn.dataset.op);
+  else if (btn.dataset.act === 'clear') clearAll();
+  else if (btn.dataset.act === 'sign') toggleSign();
+  else if (btn.dataset.act === 'bs-num') backspace('num');
+  else if (btn.dataset.act === 'bs-den') backspace('den');
+  else if (btn.dataset.act === 'settings') togglePanel();
+  else if (btn.dataset.theme !== undefined) setTheme(btn.dataset.theme);
+});
+
+// ---------- themes ----------
+const panel = document.getElementById('settings-panel');
+function togglePanel() { panel.hidden = !panel.hidden; }
+function setTheme(name) {
+  document.body.classList.toggle('theme-wood', name === 'wood');
+  try { localStorage.setItem('theme', name); } catch (e) {}
+  panel.hidden = true;
+}
+try {
+  if (localStorage.getItem('theme') === 'wood') document.body.classList.add('theme-wood');
+} catch (e) {}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+
+render();
+</script>
+</body>
+</html>
