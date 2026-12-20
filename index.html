@@ -322,13 +322,16 @@ function resultMainHTML(v) {
   return mixedHTML(sign * r32, 32, marker);
 }
 
-// small line: nearest 1/64
+// small line: nearest 1/64, odd 64ths shown as the 32nd below plus "+"
 function result64HTML(v) {
   const sign = v.n < 0 ? -1 : 1;
   const n = Math.abs(v.n), d = v.d;
-  const r64 = Math.round((n * 64) / d);
+  let r64 = Math.round((n * 64) / d);
   const exact = (n * 64) % d === 0;
-  return (exact ? '' : '≈ ') + mixedHTML(sign * r64, 64);
+  let marker = '';
+  if (r64 % 2 === 1) { r64 -= 1; marker = '+'; }
+  if (r64 === 0 && marker === '') return exact ? '0' : '≈ 0';
+  return (exact ? '' : '≈ ') + mixedHTML(sign * r64, 64, marker);
 }
 
 function operandHTML(o, isActive) {
